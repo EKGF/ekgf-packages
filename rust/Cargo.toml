@@ -1,0 +1,30 @@
+[package]
+name = "ekgf"
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.88"
+description = "Read and check a program's dependencies on versioned ontologies, taxonomies and other EKGF packages"
+readme = "README.md"
+license = "MIT"
+homepage = "https://ekgf.org"
+repository = "https://github.com/EKGF/ekgf-packages"
+keywords = ["ontology", "taxonomy", "rdf", "skos", "knowledge-graph"]
+categories = ["command-line-utilities", "development-tools"]
+include = ["src/**", "tests/**", "README.md", "LICENSE"]
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+semver = "1.0"
+thiserror = "2.0"
+toml = "1.0"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+warnings = "deny"
+
+[lints.clippy]
+pedantic = { level = "deny", priority = -1 }
