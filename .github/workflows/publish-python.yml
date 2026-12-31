@@ -1,12 +1,20 @@
 name: Publish the Python package
-# PyPI trusts this workflow file and the environment `pypi`, and no other.
+# PyPI and TestPyPI trust this workflow file with the environments `pypi` and
+# `testpypi`, and no other. Every run uploads to TestPyPI and tests the result there.
+# Only a release goes on to PyPI, with the same files.
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Also publish to PyPI, which is permanent
+        type: boolean
+        default: false
 permissions:
   contents: read
+concurrency: publish-python
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: "!inputs.release || github.ref == 'refs/heads/main'"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -14,6 +22,9 @@ jobs:
         with:
           python-version: "3.14"
       - run: python -m pip install --quiet build twine
+      - name: Use a development version for a test
+        if: "!inputs.release"
+        run: sed -i -E "s/^version = \"([0-9.]+)\"$/version = \"\1.dev${GITHUB_RUN_NUMBER}\"/" python/pyproject.toml
       - run: python -m build python
       - run: twine check --strict python/dist/*
       - uses: actions/upload-artifact@v7
@@ -21,8 +32,37 @@ jobs:
           name: python-distribution
           path: python/dist
           if-no-files-found: error
-  publish:
+  test-upload:
     needs: build
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-distribution
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+  test-install:
+    needs: test-upload
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-distribution
+          path: dist
+      - run: .github/scripts/check-published.sh https://test.pypi.org/simple/ dist
+  publish:
+    if: inputs.release
+    needs: test-install
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
